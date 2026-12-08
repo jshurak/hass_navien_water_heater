@@ -21,7 +21,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import StateType
-from .const import DOMAIN, get_error_description
+from .const import DOMAIN, OPERATION_MODE_OPTIONS, get_error_description, get_operation_mode
 from asyncio import sleep
 import logging
 _LOGGER=logging.getLogger(__name__)
@@ -100,6 +100,40 @@ def get_description(hass_units,navien_units,sensor_type):
             name="Hot Water Temp",
             convert_to = "None" if hass_units == navien_units else UnitOfTemperature.FAHRENHEIT if hass_units == "us_customary" else UnitOfTemperature.CELSIUS
         ),
+        "currentSupplyTemp": TempSensorDescription(
+            state_class = SensorStateClass.MEASUREMENT,
+            native_unit_of_measurement=UnitOfTemperature.CELSIUS if hass_units == "metric" else UnitOfTemperature.FAHRENHEIT,
+            name="Heating Supply Temp",
+            convert_to = "None" if hass_units == navien_units else UnitOfTemperature.FAHRENHEIT if hass_units == "us_customary" else UnitOfTemperature.CELSIUS,
+            device_class=SensorDeviceClass.TEMPERATURE
+        ),
+        "currentReturnTemp": TempSensorDescription(
+            state_class = SensorStateClass.MEASUREMENT,
+            native_unit_of_measurement=UnitOfTemperature.CELSIUS if hass_units == "metric" else UnitOfTemperature.FAHRENHEIT,
+            name="Heating Return Temp",
+            convert_to = "None" if hass_units == navien_units else UnitOfTemperature.FAHRENHEIT if hass_units == "us_customary" else UnitOfTemperature.CELSIUS,
+            device_class=SensorDeviceClass.TEMPERATURE
+        ),
+        "outdoorTemperature": TempSensorDescription(
+            state_class = SensorStateClass.MEASUREMENT,
+            native_unit_of_measurement=UnitOfTemperature.CELSIUS if hass_units == "metric" else UnitOfTemperature.FAHRENHEIT,
+            name="Outdoor Temp",
+            convert_to = "None" if hass_units == navien_units else UnitOfTemperature.FAHRENHEIT if hass_units == "us_customary" else UnitOfTemperature.CELSIUS,
+            device_class=SensorDeviceClass.TEMPERATURE
+        ),
+        "heatSettingTemp": TempSensorDescription(
+            state_class = None,
+            native_unit_of_measurement=UnitOfTemperature.CELSIUS if hass_units == "metric" else UnitOfTemperature.FAHRENHEIT,
+            name="Heating Setpoint",
+            convert_to = "None" if hass_units == navien_units else UnitOfTemperature.FAHRENHEIT if hass_units == "us_customary" else UnitOfTemperature.CELSIUS,
+            device_class=SensorDeviceClass.TEMPERATURE
+        ),
+        "operationMode": RawSensorDescription(
+            state_class = None,
+            native_unit_of_measurement = None,
+            name = "Operation Mode",
+            device_class = SensorDeviceClass.ENUM
+        ),
         "errorCode": RawSensorDescription(
             state_class = None,
             native_unit_of_measurement = None,
@@ -127,9 +161,17 @@ async def async_setup_entry(
         navien_units = "us_customary" if channel.channel_info.get("temperatureType",2) == TemperatureType.FAHRENHEIT.value else "metric"
         hass_units = "us_customary" if hass.config.units.temperature_unit == UnitOfTemperature.FAHRENHEIT else "metric"
         sensors.append(NavienAvgCalorieSensor(navilink, channel))
+        is_combi = channel.is_combi()
         for unit_info in channel.channel_status.get("unitInfo",{}).get("unitStatusList",[]):
             for sensor_type in ["gasInstantUsage","accumulatedGasUsage","DHWFlowRate","currentInletTemp","currentOutletTemp","errorCode","subErrorCode"]:
                 sensors.append(NavienSensor(hass, navilink, channel, unit_info, sensor_type, get_description(hass_units,navien_units,sensor_type)))
+            if is_combi:
+                for sensor_type in ["currentSupplyTemp","currentReturnTemp"]:
+                    sensors.append(NavienSensor(hass, navilink, channel, unit_info, sensor_type, get_description(hass_units,navien_units,sensor_type)))
+                sensors.append(NavienOperationModeSensor(hass, navilink, channel, unit_info, "operationMode", get_description(hass_units,navien_units,"operationMode")))
+        if is_combi:
+            for sensor_type in ["outdoorTemperature","heatSettingTemp"]:
+                sensors.append(NavienChannelSensor(hass, navilink, channel, {}, sensor_type, get_description(hass_units,navien_units,sensor_type)))
     async_add_entities(sensors)
 
 class NavienAvgCalorieSensor(SensorEntity):
@@ -174,11 +216,6 @@ class NavienAvgCalorieSensor(SensorEntity):
     def unique_id(self):
         """Return the unique ID of the entity."""
         return self.navilink.device_info.get("deviceInfo",{}).get("macAddress","unknown") + str(self.channel.channel_number) + "avgCalorie"
-
-    @property
-    def device_class(self) -> SensorDeviceClass:
-        """Return the class of this entity."""
-        return SensorDeviceClass.POWER_FACTOR
 
     @property
     def state_class(self) -> SensorStateClass:
@@ -286,3 +323,34 @@ class NavienSensor(SensorEntity):
     def native_value(self) -> StateType:
         """Return the value reported by the sensor."""
         return self.sensor_description.convert(self.unit_info.get(self.sensor_type,0))
+
+
+class NavienChannelSensor(NavienSensor):
+    """A sensor whose value is reported per channel rather than per unit."""
+
+    @property
+    def native_value(self) -> StateType:
+        """Return the value reported by the sensor, or None if not reported."""
+        value = self.channel.channel_status.get(self.sensor_type)
+        if value is None:
+            return None
+        return self.sensor_description.convert(value)
+
+
+class NavienOperationModeSensor(NavienSensor):
+    """What a combi boiler unit is currently doing (idle, space heating, hot water)."""
+
+    @property
+    def options(self):
+        """Return the possible states of this enum sensor."""
+        return OPERATION_MODE_OPTIONS
+
+    @property
+    def native_value(self) -> StateType:
+        """Return the decoded operation mode."""
+        return get_operation_mode(self.unit_info.get(self.sensor_type))
+
+    @property
+    def extra_state_attributes(self):
+        """Expose the raw mode so unmapped values can be identified."""
+        return {"raw_operation_mode": self.unit_info.get(self.sensor_type)}

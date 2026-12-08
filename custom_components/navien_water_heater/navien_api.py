@@ -465,14 +465,16 @@ class NavilinkChannel:
 
         if temperature_type == TemperatureType.CELSIUS.value:
             GIUFactor = 100 if unit_type in HIGH_GIU_UNIT_TYPES else 10
-            for key in ("DHWSettingTemp","avgInletTemp","avgOutletTemp"):
+            # Combi fields (heatSettingTemp onward) assume the same half-degree
+            # encoding as the DHW temperatures; only verified in Fahrenheit.
+            for key in ("DHWSettingTemp","avgInletTemp","avgOutletTemp","heatSettingTemp","outdoorTemperature"):
                 _scale(channel_status, key, lambda v: round(v / 2.0, 1))
             for unit in unit_list:
                 _scale(unit, "gasInstantUsage", lambda v: round((v * GIUFactor) / 10.0, 1))
                 _scale(unit, "accumulatedGasUsage", lambda v: round(v / 10.0, 1))
                 _scale(unit, "DHWFlowRate", lambda v: round(v / 10.0, 1))
-                _scale(unit, "currentOutletTemp", lambda v: round(v / 2.0, 1))
-                _scale(unit, "currentInletTemp", lambda v: round(v / 2.0, 1))
+                for key in ("currentOutletTemp","currentInletTemp","currentSupplyTemp","currentReturnTemp"):
+                    _scale(unit, key, lambda v: round(v / 2.0, 1))
         elif temperature_type == TemperatureType.FAHRENHEIT.value:
             GIUFactor = 10 if unit_type in HIGH_GIU_UNIT_TYPES else 1
             for unit in unit_list:
@@ -484,10 +486,15 @@ class NavilinkChannel:
 
     def convert_channel_info(self,channel_info):
         if channel_info.get("temperatureType",2) == TemperatureType.CELSIUS.value:
-            for key in ("setupDHWTempMin","setupDHWTempMax"):
+            for key in ("setupDHWTempMin","setupDHWTempMax","setupHeatTempMin","setupHeatTempMax"):
                 _scale(channel_info, key, lambda v: round(v / 2.0, 1))
 
         return channel_info
+
+    def is_combi(self):
+        """Return True if this channel is a combi boiler (DHW + space heating)."""
+        unit_type = self.channel_status.get("unitType", self.channel_info.get("unitType"))
+        return unit_type in COMBI_UNIT_TYPES
         
     def is_available(self):
         return self.hub.connected
@@ -696,6 +703,12 @@ HIGH_GIU_UNIT_TYPES = {
     DeviceSorting.NCB_H.value,
     DeviceSorting.NFB.value,
     DeviceSorting.NVW.value,
+}
+
+# Combi boilers: report space-heating supply/return/outdoor temperatures and modes.
+COMBI_UNIT_TYPES = {
+    DeviceSorting.NCB.value,
+    DeviceSorting.NCB_H.value,
 }
 
 def _scale(data, key, convert):

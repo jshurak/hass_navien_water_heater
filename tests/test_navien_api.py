@@ -113,6 +113,44 @@ def test_celsius_conversion():
     assert unit(ch)["DHWFlowRate"] == 6.0
 
 
+def test_celsius_conversion_of_combi_fields():
+    info = channel_info()
+    info["temperatureType"] = 1
+    info["setupHeatTempMin"] = 80
+    info["setupHeatTempMax"] = 164
+    ch = make_channel(info)
+    assert ch.channel_info["setupHeatTempMin"] == 40.0
+    assert ch.channel_info["setupHeatTempMax"] == 82.0
+
+    s = status("ncb_h_status_space_heat.json")
+    s["heatSettingTemp"] = 164
+    s["outdoorTemperature"] = 17
+    u = s["unitInfo"]["unitStatusList"][0]
+    u["currentSupplyTemp"] = 120
+    u["currentReturnTemp"] = 101
+    ch.update_channel_status(s)
+    assert ch.channel_status["heatSettingTemp"] == 82.0
+    assert ch.channel_status["outdoorTemperature"] == 8.5
+    assert unit(ch)["currentSupplyTemp"] == 60.0
+    assert unit(ch)["currentReturnTemp"] == 50.5
+
+
+@pytest.mark.parametrize("unit_type,expected", [(13, True), (2, True), (1, False), (14, False), (None, False)])
+def test_is_combi(unit_type, expected):
+    info = channel_info()
+    s = status("ncb_h_status_idle.json")
+    if unit_type is None:
+        del info["unitType"]
+        del s["unitType"]
+    else:
+        info["unitType"] = unit_type
+        s["unitType"] = unit_type
+    ch = make_channel(info)
+    assert ch.is_combi() == expected  # from channel_info before any status arrives
+    ch.update_channel_status(s)
+    assert ch.is_combi() == expected
+
+
 def test_tankless_gas_factor_unchanged():
     s = status("ncb_h_status_space_heat.json")
     s["unitType"] = navien_api.DeviceSorting.NPE.value
