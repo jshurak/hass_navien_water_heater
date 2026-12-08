@@ -287,7 +287,11 @@ class NavienSensor(SensorEntity):
         """Return the human-readable description for the current error code, if any."""
         if self.sensor_type != "errorCode":
             return None
-        description = get_error_description(self.unit_info.get("errorCode", 0), self.unit_info.get("subErrorCode", 0))
+        description = get_error_description(
+            self.unit_info.get("errorCode", 0),
+            self.unit_info.get("subErrorCode", 0),
+            is_combi=self.channel.is_combi(),
+        )
         return {"description": description} if description else None
 
     @property

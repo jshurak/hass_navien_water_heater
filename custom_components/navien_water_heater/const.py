@@ -66,19 +66,23 @@ ERROR_CODE_DESCRIPTIONS = {
 
 # Combi boiler unit operationMode values, observed on an NCB-H.
 # 32 persists for a few minutes after a hot water draw ends (pump overrun).
-# 8 was seen once for a short burn with no flow through the heating loop;
-# its meaning is unconfirmed, so it maps to "other".
+# 8 is inferred to be combi pre-heat (NCB-H I&O manual 3.6.7, on by default
+# without external recirculation): a short low-fire burn with no DHW flow and
+# return tracking supply, i.e. no flow through the heating loop. Unconfirmed.
 OPERATION_MODE_IDLE = "idle"
+OPERATION_MODE_PREHEAT = "preheat"
 OPERATION_MODE_SPACE_HEATING = "space_heating"
 OPERATION_MODE_HOT_WATER = "hot_water"
 OPERATION_MODE_OTHER = "other"
 OPERATION_MODES = {
     0: OPERATION_MODE_IDLE,
+    8: OPERATION_MODE_PREHEAT,
     16: OPERATION_MODE_SPACE_HEATING,
     32: OPERATION_MODE_HOT_WATER,
 }
 OPERATION_MODE_OPTIONS = [
     OPERATION_MODE_IDLE,
+    OPERATION_MODE_PREHEAT,
     OPERATION_MODE_SPACE_HEATING,
     OPERATION_MODE_HOT_WATER,
     OPERATION_MODE_OTHER,
@@ -92,6 +96,57 @@ def get_operation_mode(raw_mode):
     return OPERATION_MODES.get(raw_mode, OPERATION_MODE_OTHER)
 
 
-def get_error_description(error_code, sub_error_code):
-    """Look up the human-readable description for an error/sub-error code pair."""
+# Source: Navien NCB-H User's Information Manual, section 5.2
+# "Understanding Error Codes". The manual lists codes only, no sub-codes.
+COMBI_ERROR_CODE_DESCRIPTIONS = {
+    1: "Heat exchanger overheat",
+    3: "Ignition failure",
+    4: "False flame",
+    12: "Flame loss",
+    16: "Heat exchanger overheat",
+    30: "Exhaust overheat",
+    31: "Burner overheat",
+    46: "Heat exchanger thermistor",
+    47: "Exhaust thermistor",
+    60: "Abnormal Dual Venturi",
+    109: "Abnormal fan motor",
+    110: "Exhaust blockage",
+    205: "Heating supply temperature sensor",
+    218: "Heating return temperature sensor",
+    278: "External supply sensor not detected",
+    279: "External return sensor not detected",
+    351: "Abnormal auto feeder valve",
+    352: "High water pressure",
+    353: "Water pressure sensor",
+    407: "Domestic hot water outlet sensor",
+    421: "Domestic cold water inlet sensor",
+    434: "Abnormal water adjustment valve",
+    439: "No domestic water flow detected",
+    441: "Domestic hot water outlet 2 sensor",
+    445: "Abnormal mixing valve",
+    515: "Abnormal PCB",
+    517: "Abnormal DIP switch",
+    594: "Abnormal EEPROM",
+    615: "Abnormal memory",
+    736: "Cascade communication",
+    740: "Outdoor sensor not detected",
+    761: "Pump aquastat not detected",
+    762: "Vent pipe not fully inserted",
+    773: "Improper gas type detected",
+    777: "Low water cutoff activated",
+    782: "Front panel communication",
+    784: "Zone controller communication",
+    786: "Improper front panel",
+    788: "Incorrect gas type setting",
+}
+
+
+def get_error_description(error_code, sub_error_code, is_combi=False):
+    """Look up the human-readable description for an error/sub-error code pair.
+
+    Combi boilers use the NCB-H table, which has no sub-codes. Tankless units
+    use the NPE table, which describes each sub-code.
+    """
+    if is_combi:
+        return COMBI_ERROR_CODE_DESCRIPTIONS.get(error_code)
     return ERROR_CODE_DESCRIPTIONS.get(error_code, {}).get(sub_error_code)
