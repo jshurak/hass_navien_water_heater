@@ -21,7 +21,7 @@ _spec.loader.exec_module(const)
         (0, "idle"),
         (16, "space_heating"),
         (32, "hot_water"),
-        (8, "other"),
+        (8, "preheat"),
         (12345, "other"),
         (None, None),
     ],

@@ -66,19 +66,23 @@ ERROR_CODE_DESCRIPTIONS = {
 
 # Combi boiler unit operationMode values, observed on an NCB-H.
 # 32 persists for a few minutes after a hot water draw ends (pump overrun).
-# 8 was seen once for a short burn with no flow through the heating loop;
-# its meaning is unconfirmed, so it maps to "other".
+# 8 is inferred to be combi pre-heat (NCB-H I&O manual 3.6.7, on by default
+# without external recirculation): a short low-fire burn with no DHW flow and
+# return tracking supply, i.e. no flow through the heating loop. Unconfirmed.
 OPERATION_MODE_IDLE = "idle"
+OPERATION_MODE_PREHEAT = "preheat"
 OPERATION_MODE_SPACE_HEATING = "space_heating"
 OPERATION_MODE_HOT_WATER = "hot_water"
 OPERATION_MODE_OTHER = "other"
 OPERATION_MODES = {
     0: OPERATION_MODE_IDLE,
+    8: OPERATION_MODE_PREHEAT,
     16: OPERATION_MODE_SPACE_HEATING,
     32: OPERATION_MODE_HOT_WATER,
 }
 OPERATION_MODE_OPTIONS = [
     OPERATION_MODE_IDLE,
+    OPERATION_MODE_PREHEAT,
     OPERATION_MODE_SPACE_HEATING,
     OPERATION_MODE_HOT_WATER,
     OPERATION_MODE_OTHER,
