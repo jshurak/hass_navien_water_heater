@@ -64,6 +64,34 @@ ERROR_CODE_DESCRIPTIONS = {
 }
 
 
+# Combi boiler unit operationMode values, observed on an NCB-H.
+# 32 persists for a few minutes after a hot water draw ends (pump overrun).
+# 8 was seen once for a short burn with no flow through the heating loop;
+# its meaning is unconfirmed, so it maps to "other".
+OPERATION_MODE_IDLE = "idle"
+OPERATION_MODE_SPACE_HEATING = "space_heating"
+OPERATION_MODE_HOT_WATER = "hot_water"
+OPERATION_MODE_OTHER = "other"
+OPERATION_MODES = {
+    0: OPERATION_MODE_IDLE,
+    16: OPERATION_MODE_SPACE_HEATING,
+    32: OPERATION_MODE_HOT_WATER,
+}
+OPERATION_MODE_OPTIONS = [
+    OPERATION_MODE_IDLE,
+    OPERATION_MODE_SPACE_HEATING,
+    OPERATION_MODE_HOT_WATER,
+    OPERATION_MODE_OTHER,
+]
+
+
+def get_operation_mode(raw_mode):
+    """Map a raw unit operationMode to an operation mode option, or None if missing."""
+    if raw_mode is None:
+        return None
+    return OPERATION_MODES.get(raw_mode, OPERATION_MODE_OTHER)
+
+
 def get_error_description(error_code, sub_error_code):
     """Look up the human-readable description for an error/sub-error code pair."""
     return ERROR_CODE_DESCRIPTIONS.get(error_code, {}).get(sub_error_code)
