@@ -35,6 +35,31 @@ def test_every_mapped_mode_is_an_option():
 
 
 @pytest.mark.parametrize(
+    "code,sub_code,is_combi,expected",
+    [
+        (352, 0, True, "High water pressure"),          # combi-only code
+        (205, 0, True, "Heating supply temperature sensor"),
+        (110, 3, True, "Exhaust blockage"),             # combi table ignores sub-codes
+        (110, 3, False, "Exhaust blockage (using space heating)"),  # tankless keeps sub-code detail
+        (352, 0, False, None),                          # not in the tankless table
+        (0, 0, True, None),                             # no error
+        (0, 0, False, None),
+    ],
+)
+def test_get_error_description(code, sub_code, is_combi, expected):
+    assert const.get_error_description(code, sub_code, is_combi=is_combi) == expected
+
+
+def test_error_description_defaults_to_tankless_table():
+    assert const.get_error_description(3, 0) == "Ignition failure"
+
+
+def test_combi_error_table_size():
+    # NCB-H User's Information Manual, section 5.2, lists 39 codes.
+    assert len(const.COMBI_ERROR_CODE_DESCRIPTIONS) == 39
+
+
+@pytest.mark.parametrize(
     "fixture,expected",
     [
         ("ncb_h_status_idle.json", "idle"),
